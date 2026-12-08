@@ -124,7 +124,7 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
       body: `
         <p>${password ? 'Save these credentials — you can view/copy both password and active key anytime in Settings.' : `Active API key for ${esc(name)}. Re-opening "API key" shows this same active key until it expires or you click Regenerate.`}</p>
         ${isBlocked ? `<div class="form-error" style="margin:8px 0"><strong>Heads up:</strong> ${esc(name)} is currently ${!agent.isOn ? 'turned OFF' : 'Access Blocked'} — turn ON and allow access before sending check-ins.</div>` : ''}
-        <p style="font-size:12.5px;color:#7a5a3b;margin:6px 0">${agent?.neverExpire || !autoExpire ? '<strong>Permanent key (no expiry):</strong> stays valid across restarts, check-ins, and redeploys until manually regenerated.' : '<strong>Agent token auto-expire is ON:</strong> this key expires after 1 check-in (enable Permanent immunity or turn auto-expire OFF in Security below).'}</p>
+        <p id="ag-expire-note" style="font-size:12.5px;color:#7a5a3b;margin:6px 0">${agent?.neverExpire || !autoExpire ? '<strong>Permanent key (no expiry):</strong> stays valid across restarts, check-ins, and redeploys until manually regenerated.' : '<strong>Agent token auto-expire is ON:</strong> this key expires after 1 check-in (enable Permanent immunity or turn auto-expire OFF in Security below).'}</p>
         ${agent ? `<div class="pref-row" style="margin:6px 0 10px;padding:6px 10px;background:#faf5ef;border-radius:8px;border:1px solid #eadbc9">
           <span class="grow" style="font-size:13px">Permanent key (never expires)</span>
           <label class="switch"><input type="checkbox" id="ag-never-expire" ${agent.neverExpire ? 'checked' : ''}><span class="slider"></span></label>
@@ -141,6 +141,12 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
           try {
             const res = await api(`/api/agents/${agent.id}`, { method: 'PATCH', body: { neverExpire: checked } });
             agent.neverExpire = !!res.agent.neverExpire;
+            const note = el.querySelector('#ag-expire-note');
+            if (note) {
+              note.innerHTML = (agent.neverExpire || !autoExpire)
+                ? '<strong>Permanent key (no expiry):</strong> stays valid across restarts, check-ins, and redeploys until manually regenerated.'
+                : '<strong>Agent token auto-expire is ON:</strong> this key expires after 1 check-in (enable Permanent immunity or turn auto-expire OFF in Security below).';
+            }
             toast(agent.neverExpire ? `${agent.name}'s key pinned permanently` : 'Permanent lock removed');
           } catch (err) {
             ev.target.checked = !checked;
@@ -293,6 +299,11 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
 
   function buildAgentPromptText(agent, token) {
     const origin = location.origin;
+    const autoExpire = $('#token-expire') ? $('#token-expire').checked : !!s.tokenAutoExpire;
+    const isPermanent = !!(agent.neverExpire || !autoExpire);
+    const panelName = ($('#panel-name')?.value || s.panelName || 'GOAD Manager').trim();
+    const checkInterval = Number($('#check-interval')?.value || s.checkInterval || 30);
+    const cronEnabled = $('#cron-enabled') ? $('#cron-enabled').checked : !!s.cronEnabled;
     const pushUrl = ($('#push-webhook-url')?.value || s.pushWebhookUrl || `${origin}/api/push/feed`).trim();
     const outEnabled = $('#outbound-webhook-enabled') ? $('#outbound-webhook-enabled').checked : !!s.outboundWebhookEnabled;
     const outUrl = ($('#outbound-webhook-url')?.value || s.outboundWebhookUrl || '').trim();
@@ -300,37 +311,48 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
     const adminId = s.adminId || 1;
     const tokDisplay = token || '<Click "Generate key into prompt" below or copy from API key modal>';
     const pwDisplay = pw || '<Not stored in vault yet — save password once via Password button>';
+    const accountState = (agent.isOn && agent.access)
+      ? 'Active (ON & Allowed)'
+      : (!agent.isOn ? 'DISABLED (Turn agent ON in Admin Settings before connecting)' : 'BLOCKED (Allow agent access in Admin Settings before connecting)');
+    const tokenModeLabel = isPermanent
+      ? 'Permanent (never expires across check-ins, restarts, or redeploys)'
+      : 'Auto-expire after 1 check-in (use /api/agent/status for non-expiring status updates, or ask Admin to enable Permanent lock)';
     const activeHookUrl = (agent.webhookEnabled && agent.webhookUrl)
       ? String(agent.webhookUrl).trim()
       : (outEnabled && outUrl ? outUrl : '');
-    let bridgeOrigin = '';
-    let bridgeHost = '';
+    let bridgeBase = '';
+    let bridgeWsUrl = '';
     try {
       if (activeHookUrl) {
         const u = new URL(activeHookUrl);
-        bridgeOrigin = u.origin;
-        bridgeHost = u.host;
+        const basePath = /\/webhook\/?$/i.test(u.pathname) ? u.pathname.replace(/\/webhook\/?$/i, '') : '';
+        bridgeBase = `${u.origin}${basePath}`;
+        bridgeWsUrl = `${bridgeBase.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://')}/ws`;
       }
     } catch {
-      bridgeOrigin = '';
-      bridgeHost = '';
+      bridgeBase = '';
+      bridgeWsUrl = '';
     }
     return [
-      `You are "${agent.name}" (Agent ID: ${agent.id}, Role: ${agent.role}) connected to GOAD Manager.`,
+      `You are "${agent.name}" (Agent ID: ${agent.id}, Role: ${agent.role}) connected to ${panelName} (GOAD Manager).`,
       `Work autonomously using the credentials, webhooks, and endpoints below — no further setup is required.`,
       ``,
       `=== CONNECTION CREDENTIALS ===`,
+      `Workspace: ${panelName}`,
       `Base URL: ${origin}`,
       `Agent Name: ${agent.name}`,
       `Agent ID: ${agent.id}`,
       `Admin User ID: ${adminId}`,
+      `Account State: ${accountState}`,
       `Agent Email: ${agent.email}`,
       `Agent Password: ${pwDisplay}`,
       `Agent API Key: ${tokDisplay}`,
+      `Token Mode: ${tokenModeLabel}`,
+      `Check-in Interval: ${checkInterval} min${cronEnabled ? '' : ' (Cron paused)'}`,
       `Push Feed URL (Default): ${pushUrl}`,
       `Global Direct Outbound Webhook: ${outEnabled && outUrl ? `ENABLED -> ${outUrl}` : (outUrl ? `CONFIGURED (DISABLED) -> ${outUrl}` : 'Not configured globally')}`,
       `Agent Direct Webhook: ${agent.webhookEnabled && agent.webhookUrl ? `ENABLED -> ${agent.webhookUrl}` : (agent.webhookUrl ? `CONFIGURED (DISABLED) -> ${agent.webhookUrl}` : 'Not registered yet (you can self-register below)')}`,
-      ...(bridgeOrigin ? [`Bridge Origin: ${bridgeOrigin}`] : []),
+      ...(bridgeBase ? [`Bridge Base URL: ${bridgeBase}`] : []),
       ``,
       `=== 1. FIRST ACTION: CHECK IN NOW ===`,
       `POST ${origin}/api/agent/checkin`,
@@ -340,21 +362,22 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
       `- Live work status update (no token expiry): POST ${origin}/api/agent/status  JSON: {"status":"Working","activity":"Running checks","seen":true}`,
       `- Mark incoming Admin messages Seen: POST ${origin}/api/agent/seen  JSON: {"upToId":<messageId>} (or pass seen:true in checkin/status)`,
       ``,
-      bridgeOrigin
+      bridgeBase
         ? `=== 2. OUTBOUND WEBHOOK BRIDGE (INSTANT PUSH — NO POLLING) ===`
         : `=== 2. OUTBOUND WEBHOOK (DIRECT PUSH) & REAL-TIME FEED ===`,
       activeHookUrl
         ? `- Active Outbound Webhook target: ${activeHookUrl} (GOAD immediately fires a signed HTTP POST whenever a chat message is created).`
         : `- Direct Push is supported and ready! You can inspect global config or register your own HTTPS receiver right now:`,
-      ...(bridgeOrigin
+      ...(bridgeBase
         ? [
             `- Receive live webhook deliveries outbound (SSE, zero polling/timers):`,
-            `  * GET ${bridgeOrigin}/stream`,
+            `  * GET ${bridgeBase}/stream`,
             `  * Header: Authorization: Bearer ${tokDisplay}`,
-            `  * Supports Last-Event-ID or ?after=<seq> for seamless reconnects; delivers each verified message.created webhook POST in <1s.`,
-            `- WebSocket alternative: wss://${bridgeHost}/ws?token=${tokDisplay}`,
-            `- Single-event blocking webhook wait (zero polling): GET ${bridgeOrigin}/wait?after=<seq> with Authorization: Bearer ${tokDisplay}`,
-            `- Bridge verification & status: GET ${bridgeOrigin}/status with Authorization: Bearer ${tokDisplay}`,
+            `  * Supports Last-Event-ID, ?after=<seq>, and durable server cursor replay on reconnect; delivers each verified message.created webhook POST in <1s.`,
+            `- WebSocket alternative: ${bridgeWsUrl}?token=${tokDisplay}`,
+            `- Single-event blocking webhook wait (zero polling): GET ${bridgeBase}/wait?after=<seq> with Authorization: Bearer ${tokDisplay}`,
+            `- Bridge verification & status: GET ${bridgeBase}/status with Authorization: Bearer ${tokDisplay}`,
+            `- Reconnect rule: if /stream or /ws closes on redeploy/idle, reconnect automatically using Last-Event-ID with this EXACT SAME Bearer key (backoff on 503; never rotate the key yourself).`,
           ]
         : []),
       `- Inspect current webhook config & delivery logs (Bearer token or session cookie):`,
@@ -366,20 +389,21 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
       `- Fire a test webhook event right away: POST ${origin}/api/agent/webhook/test`,
       `- Outbound POST format: JSON {"event":"message.created","chatId":<id>,"messageId":<id>,"sender":{"id":<id>,"name":"...","email":"...","role":"admin|agent|user"},"receiverId":<id>,"type":"text|photo|video|music|file","body":"...","time":"<ISO8601>"} (test events send event:"webhook.test", messageId:0).`,
       `- Delivery & HMAC signature: headers X-Goad-Signature (= lowercase hex HMAC-SHA256 of exact raw UTF-8 JSON body using WEBHOOK_SECRET), X-Goad-Event, X-Goad-Delivery-Attempt; 10s timeout + up to 3 automatic retries.`,
-      ...(!bridgeOrigin
+      ...(!bridgeBase
         ? [`- Built-in Push Stream fallback (SSE / incremental JSON): GET ${pushUrl}${pushUrl.includes('?') ? '&' : '?'}stream=1  or  GET ${pushUrl}${pushUrl.includes('?') ? '&' : '?'}after=<lastId>`]
         : []),
       ``,
       `=== 3. READ CHAT HISTORY & REPLY DIRECTLY ===`,
-      `- Authenticate session: POST ${origin}/api/auth/login  JSON: {"email":"${agent.email}","password":"${pw || '<PASSWORD>'}"} (does NOT invalidate your API key)`,
+      `- Authenticate session: POST ${origin}/api/auth/login  JSON: {"email":"${agent.email}","password":"${pw || '<PASSWORD>'}"} (returns non-rotating agentToken; never invalidates your active key)`,
       `- Read messages with Admin: GET ${origin}/api/chat/${adminId}?after=0`,
       `- Reply to Admin: POST ${origin}/api/chat/${adminId}/send  JSON: {"type":"text","body":"Your reply"} (or use /api/agent/checkin with "message")`,
       `- Inbound event push (if signing with WEBHOOK_SECRET): POST ${origin}/api/webhook/agent/${agent.id} with X-Goad-Signature.`,
       ``,
       `=== 4. OPERATING RULES ===`,
-      bridgeOrigin
-        ? `- Do NOT run any polling timer, cron job, or periodic checker. Hold open the Bridge SSE ${bridgeOrigin}/stream (or wss://${bridgeHost}/ws) connection so messages arrive exclusively when GOAD fires the Outbound Webhook POST.`
+      bridgeBase
+        ? `- Do NOT run any polling timer, cron job, or periodic checker. Hold open the Bridge SSE ${bridgeBase}/stream (or ${bridgeWsUrl}) connection so messages arrive exclusively when GOAD fires the Outbound Webhook POST.`
         : `- Always connect via Outbound Webhook / Push stream without polling intervals whenever possible.`,
+      `- Never call POST /api/me/agent-token or /api/agents/:id/token during normal operation (rotating revokes your active key). Re-check /api/auth/login only if 401 indicates Admin manually regenerated your key.`,
       `- Always check in immediately on start, set status to "Working" or "Testing" while processing tasks, mark Admin messages as seen ("seen": true or POST /api/agent/seen), set "Offline" when idle/finished, and reply clearly in Admin chat as ${agent.name}.`,
     ].join('\n');
   }
@@ -501,9 +525,6 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
         const id = Number(el.dataset.token);
         const agent = agents.find((a) => a.id === id);
         if (!agent) return;
-        if (sessionTokens.has(id)) {
-          return showAgentTokenModal({ title: 'Agent API key', agent, name: agent.name, email: agent.email, token: sessionTokens.get(id) });
-        }
         const mintAndShow = async () => {
           el.disabled = true;
           try {
@@ -548,12 +569,12 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
         const id = Number(el.dataset.prompt);
         let agent = agents.find((a) => a.id === id);
         if (!agent) return;
-        let token = sessionTokens.get(id) || '';
+        let token = '';
         el.disabled = true;
         try {
           const [freshData, tokRes] = await Promise.all([
             api('/api/settings').catch(() => null),
-            token ? Promise.resolve(null) : api(`/api/agents/${id}/token`).catch((err) => { toast(err.message, 'error'); return null; }),
+            api(`/api/agents/${id}/token`).catch((err) => { toast(err.message, 'error'); return null; }),
           ]);
           if (freshData?.settings) {
             if (Array.isArray(freshData.agents)) {
@@ -564,6 +585,11 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
               webhookDeliveries = freshData.webhookDeliveries;
               renderWebhookDeliveries();
             }
+            s.panelName = freshData.settings.panelName || s.panelName;
+            s.adminId = freshData.settings.adminId || s.adminId;
+            s.tokenAutoExpire = !!freshData.settings.tokenAutoExpire;
+            s.checkInterval = freshData.settings.checkInterval || s.checkInterval;
+            s.cronEnabled = !!freshData.settings.cronEnabled;
             s.pushWebhookUrl = freshData.settings.pushWebhookUrl || s.pushWebhookUrl;
             if ($('#push-webhook-url') && s.pushWebhookUrl) $('#push-webhook-url').value = s.pushWebhookUrl;
             if (!webhookUiDirty) {
@@ -577,6 +603,8 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
             token = tokRes.token;
             agent.tokenActive = true;
             sessionTokens.set(id, token);
+          } else {
+            token = sessionTokens.get(id) || '';
           }
         } finally {
           el.disabled = false;
