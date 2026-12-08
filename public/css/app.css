@@ -252,6 +252,10 @@ body:not([data-screen]) #view { overflow: hidden; }
 .msg-row.mine .bubble.date .date-card, .msg-row.mine .bubble.article .article-card { color: var(--text); }
 .msg-row.mine .bubble.date div[style*="color"], .msg-row.mine .bubble.article div[style*="color"] { color: #6b5d50 !important; }
 .bubble h4 { margin: 0 0 8px; font-size: 14.5px; }
+.bubble a.chat-link, .media-caption a.chat-link { color: #b84a16; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; cursor: pointer; }
+.bubble a.chat-link:hover, .media-caption a.chat-link:hover { color: #8f350b; }
+.msg-row.mine .bubble:not(.notice):not(.poll):not(.checklist):not(.date):not(.article) a.chat-link { color: #fff; font-weight: 500; text-decoration-color: rgba(255,255,255,0.85); }
+.msg-row.mine .bubble:not(.notice):not(.poll):not(.checklist):not(.date):not(.article) a.chat-link:hover { color: #fff4ec; text-decoration-color: #fff; }
 .option {
   display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; cursor: pointer;
   border: 1px solid transparent; font-size: 13.5px;

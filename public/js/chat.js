@@ -1,6 +1,6 @@
 // Chat engine shared by the Admin Panel and the User Dashboard
 import {
-  api, $, $$, I, topbarHTML, fmtStorageLabel, modal, confirmModal, toast, esc, safeHref, fmtTime, fmtRelative, fmtBytes,
+  api, $, $$, I, topbarHTML, fmtStorageLabel, modal, confirmModal, toast, esc, linkify, safeHref, fmtTime, fmtRelative, fmtBytes,
   fmtDuration, statusMeta, statusBadgeHTML, renderSidebar, waveformBars, openProfileMenu, agentAvatar, timeAgoCompact, copyText,
 } from './shared.js';
 
@@ -411,7 +411,7 @@ export function initChat(ctx) {
       : `<span class="out-stamp">${fmtTime(m.createdAt)}${seenBadge}</span>`;
     const stamp = m.mine ? outside : inside;
     if (m.type === 'system') {
-      return `<div class="bubble notice">${esc(m.body || '')}${m.mine ? '' : inside}</div>`;
+      return `<div class="bubble notice">${linkify(m.body || '')}${m.mine ? '' : inside}</div>`;
     }
     if (m.file && ['photo', 'video', 'music', 'file'].includes(m.type)) {
       const cardHtml = renderMediaBubble(m, stamp, seenBadge);
@@ -459,7 +459,7 @@ export function initChat(ctx) {
           <div class="date-card">
             <div class="cal"><span>${d.toLocaleDateString('en-US', { month: 'short' })}</span><span>${d.getDate()}</span></div>
             <div><h4 style="margin:0 0 4px">${esc(p.title || 'Event')}</h4>
-            <div style="font-size:13px;color:#6b5d50">${esc(p.note || '')}</div>
+            <div style="font-size:13px;color:#6b5d50">${linkify(p.note || '')}</div>
             <div style="font-size:12px;color:#8d7f72;margin-top:6px">${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}${p.time ? ` · ${esc(p.time)}` : ''}</div></div>
           </div>${stamp}</div>`;
       }
@@ -471,22 +471,22 @@ export function initChat(ctx) {
           <div class="article-card">
             ${p.kicker ? `<span class="kicker">${esc(p.kicker)}</span>` : ''}
             <h4 style="margin:0">${esc(p.title || 'Article')}</h4>
-            <div style="font-size:13.5px;color:#4b4036;line-height:1.5">${esc(p.body || '')}</div>
+            <div style="font-size:13.5px;color:#4b4036;line-height:1.5">${linkify(p.body || '')}</div>
             ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer" style="font-size:13px">Read more →</a>` : ''}
           </div>${stamp}</div>`;
       }
       default: {
         const rq = replyQuoteHTML(m);
-        if (m.mine) return `<div class="bubble">${rq}${esc(m.body || '')}</div>${stamp}`;
-        return `<div class="bubble">${rq}${esc(m.body || '')}${stamp}</div>`;
+        if (m.mine) return `<div class="bubble">${rq}${linkify(m.body || '')}</div>${stamp}`;
+        return `<div class="bubble">${rq}${linkify(m.body || '')}${stamp}</div>`;
       }
     }
   }
 
   function renderMediaBubble(m, stamp, seenBadge = '') {
     const f = m.file;
-    if (!f) return `<div class="bubble">${esc(m.body || 'Attachment')}${stamp}</div>`;
-    const caption = m.body ? `<div class="media-caption">${esc(m.body)}</div>` : '';
+    if (!f) return `<div class="bubble">${linkify(m.body || 'Attachment')}${stamp}</div>`;
+    const caption = m.body ? `<div class="media-caption">${linkify(m.body)}</div>` : '';
     if (m.type === 'photo') {
       return `<div class="media-card" style="flex-direction:column;align-items:flex-start;gap:0;padding:8px;${m.mine ? 'margin-left:auto' : ''}">
         ${replyQuoteHTML(m)}

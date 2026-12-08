@@ -141,6 +141,38 @@ export function safeHref(url) {
 export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+export function linkify(s) {
+  const str = String(s ?? '');
+  if (!str) return '';
+  const urlRe = /((?:https?:\/\/|www\.)[^\s<>"'`\u0000-\u001F]+)/gi;
+  let out = '';
+  let last = 0;
+  for (const m of str.matchAll(urlRe)) {
+    const idx = m.index ?? 0;
+    const prev = idx > 0 ? str[idx - 1] : '';
+    let raw = m[1];
+    const isWww = /^www\./i.test(raw);
+    if (prev === '@' || (isWww && /[a-zA-Z0-9_.-]/.test(prev))) continue;
+    let tail = '';
+    while (raw) {
+      if (/[.,;:!?'"\]]$/.test(raw)) {
+        tail = raw.slice(-1) + tail;
+        raw = raw.slice(0, -1);
+      } else if (raw.endsWith(')') && (raw.match(/\(/g) || []).length < (raw.match(/\)/g) || []).length) {
+        tail = ')' + tail;
+        raw = raw.slice(0, -1);
+      } else {
+        break;
+      }
+    }
+    const href = safeHref(isWww ? `https://${raw}` : raw);
+    if (!href) continue;
+    out += esc(str.slice(last, idx));
+    out += `<a class="chat-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(raw)}</a>${esc(tail)}`;
+    last = idx + m[1].length;
+  }
+  return out + esc(str.slice(last));
+}
 export function statusMeta(status) {
   if (status === 'Working') return { dot: 'dot working', cls: 'status-working', text: 'Working', icon: I.working, work: true };
   if (status === 'Testing') return { dot: 'dot testing', cls: 'status-testing', text: 'Testing', icon: I.testing, work: true };
