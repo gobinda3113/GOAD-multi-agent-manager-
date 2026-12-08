@@ -1,0 +1,14 @@
+name = "goad-webhook-bridge"
+main = "worker.js"
+compatibility_date = "2026-12-06"
+
+[vars]
+GOAD_ORIGIN = "https://your-goad-worker.workers.dev"
+
+[[durable_objects.bindings]]
+name = "BRIDGE_HUB"
+class_name = "WebhookBridge"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WebhookBridge"]

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GOAD — Sign in</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+  <div class="login-shell">
+    <aside class="login-rail" id="login-rail"></aside>
+    <main class="login-main">
+      <section class="auth-card" id="auth-card">
+        <div class="auth-tabs" role="tablist">
+          <button class="auth-tab active" id="tab-login" role="tab" aria-selected="true">Login</button>
+          <button class="auth-tab" id="tab-signup" role="tab" aria-selected="false">Sign Up</button>
+        </div>
+
+        <!-- LOGIN -->
+        <form id="login-form" autocomplete="on" novalidate>
+          <h2 class="auth-heading">Welcome back</h2>
+          <label class="auth-label" for="login-email">Email</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="mail"></span>
+            <input class="auth-input" id="login-email" name="email" type="email" placeholder="you@example.com" required autocomplete="email">
+          </div>
+          <label class="auth-label" for="login-password" style="margin-top:18px">Password</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="lock"></span>
+            <input class="auth-input" id="login-password" name="password" type="password" placeholder="••••••••" required autocomplete="current-password">
+            <button class="eye-btn" type="button" data-toggle-password="login-password" aria-label="Show password"></button>
+          </div>
+          <div class="auth-row">
+            <label class="checkbox"><input type="checkbox" id="remember-me"> Remember me</label>
+            <a class="auth-links" href="#" id="forgot-link">Forgot password?</a>
+          </div>
+          <button class="auth-submit" type="submit" id="login-submit">Login</button>
+          <p class="auth-switch">New here? <a href="#" id="go-signup">Create an account</a></p>
+          <div id="login-error" class="form-error" hidden></div>
+        </form>
+
+        <!-- EMAIL OTP -->
+        <form id="otp-form" autocomplete="off" novalidate hidden>
+          <h2 class="auth-heading">Verify your email</h2>
+          <p id="otp-hint" style="margin:0 0 18px;color:#5f5348;font-size:15.5px;line-height:1.45"></p>
+          <label class="auth-label" for="otp-code">6-digit code</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="key"></span>
+            <input class="auth-input" id="otp-code" name="code" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
+          </div>
+          <div class="auth-row">
+            <a class="auth-links" href="#" id="otp-resend">Resend code</a>
+            <a class="auth-links" href="#" id="otp-back">Back to Login</a>
+          </div>
+          <button class="auth-submit" type="submit" id="otp-submit">Verify &amp; Login</button>
+          <div id="otp-error" class="form-error" hidden></div>
+        </form>
+
+        <!-- FORGOT PASSWORD -->
+        <form id="forgot-form" autocomplete="on" novalidate hidden>
+          <h2 class="auth-heading">Reset password</h2>
+          <p style="margin:0 0 18px;color:#5f5348;font-size:15.5px;line-height:1.45">Enter your email address and we'll send a 6-digit reset code via email.</p>
+          <label class="auth-label" for="forgot-email">Email</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="mail"></span>
+            <input class="auth-input" id="forgot-email" name="email" type="email" placeholder="you@example.com" required autocomplete="email">
+          </div>
+          <div class="auth-row">
+            <span></span>
+            <a class="auth-links" href="#" id="forgot-back">Back to Login</a>
+          </div>
+          <button class="auth-submit" type="submit" id="forgot-submit">Send reset code</button>
+          <div id="forgot-error" class="form-error" hidden></div>
+        </form>
+
+        <!-- RESET PASSWORD WITH OTP -->
+        <form id="reset-form" autocomplete="off" novalidate hidden>
+          <h2 class="auth-heading">Set new password</h2>
+          <p id="reset-hint" style="margin:0 0 16px;color:#5f5348;font-size:15px;line-height:1.45"></p>
+          <label class="auth-label" for="reset-code">6-digit code</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="key"></span>
+            <input class="auth-input" id="reset-code" name="code" type="text" inputmode="numeric" maxlength="6" placeholder="123456" autocomplete="one-time-code" required>
+          </div>
+          <label class="auth-label" for="reset-password" style="margin-top:14px">New Password</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="lock"></span>
+            <input class="auth-input" id="reset-password" name="newPassword" type="password" placeholder="At least 8 characters" required autocomplete="new-password">
+            <button class="eye-btn" type="button" data-toggle-password="reset-password" aria-label="Show password"></button>
+          </div>
+          <label class="auth-label" for="reset-confirm" style="margin-top:14px">Confirm Password</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="lock"></span>
+            <input class="auth-input" id="reset-confirm" name="confirm" type="password" placeholder="Repeat your password" required autocomplete="new-password">
+            <button class="eye-btn" type="button" data-toggle-password="reset-confirm" aria-label="Show password"></button>
+          </div>
+          <div class="auth-row">
+            <a class="auth-links" href="#" id="reset-resend">Resend code</a>
+            <a class="auth-links" href="#" id="reset-back">Back to Login</a>
+          </div>
+          <button class="auth-submit" type="submit" id="reset-submit">Reset Password</button>
+          <div id="reset-error" class="form-error" hidden></div>
+        </form>
+
+        <!-- SIGN UP -->
+        <form id="signup-form" autocomplete="on" novalidate hidden>
+          <h2 class="auth-heading">Create account</h2>
+          <label class="auth-label" for="signup-name">Name</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="users"></span>
+            <input class="auth-input" id="signup-name" name="name" type="text" placeholder="Alex Morgan" required autocomplete="name">
+          </div>
+          <label class="auth-label" for="signup-email" style="margin-top:14px">Email</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="mail"></span>
+            <input class="auth-input" id="signup-email" name="email" type="email" placeholder="you@example.com" required autocomplete="email">
+          </div>
+          <label class="auth-label" for="signup-password" style="margin-top:14px">Password</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="lock"></span>
+            <input class="auth-input" id="signup-password" name="password" type="password" placeholder="At least 8 characters" required autocomplete="new-password">
+            <button class="eye-btn" type="button" data-toggle-password="signup-password" aria-label="Show password"></button>
+          </div>
+          <label class="auth-label" for="signup-confirm" style="margin-top:14px">Confirm Password</label>
+          <div class="auth-input-wrap">
+            <span class="lead-icon" data-icon="lock"></span>
+            <input class="auth-input" id="signup-confirm" name="confirm" type="password" placeholder="Repeat your password" required autocomplete="new-password">
+            <button class="eye-btn" type="button" data-toggle-password="signup-confirm" aria-label="Show password"></button>
+          </div>
+          <div class="auth-gap"></div>
+          <button class="auth-submit" type="submit" id="signup-submit">Create account</button>
+          <p class="auth-switch">Already have an account? <a href="#" id="go-login">Login</a></p>
+          <div id="signup-error" class="form-error" hidden></div>
+        </form>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

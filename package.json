@@ -1,0 +1,31 @@
+{
+  "name": "goad-multi-agent-dashboard",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GOAD — Multi-Agent Admin Control Dashboard (dynamic, Cloudflare-ready)",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node server/index.js",
+    "reset": "node server/reset.js",
+    "cf:dev": "wrangler dev -c cloudflare/wrangler.toml",
+    "cf:deploy": "wrangler deploy -c cloudflare/wrangler.toml"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^5.1.0",
+    "multer": "^2.0.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2",
+    "playwright-core": "^1.65.2",
+    "wrangler": "^4.171.0"
+  },
+  "main": "server/index.js",
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

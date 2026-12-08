@@ -1,0 +1,9 @@
+node_modules/
+.env
+data/
+.wrangler/
+cloudflare/wrangler.toml
+cloudflare-bridge/wrangler.toml
+*.log
+*.tmp
+.DS_Store
