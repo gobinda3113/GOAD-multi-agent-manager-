@@ -45,17 +45,19 @@ function extractToken(req, url) {
 
 function shouldDeliver(client, record) {
   if (!record) return false;
-  if (record.event === 'webhook.test') return true;
-  const sameSender = client.agentUserId && Number(record.sender?.id) === Number(client.agentUserId);
-  if (!client.includeSelf && sameSender) return false;
-  if (client.all || client.listenAll) return true;
-  if (client.agentUserId && (
-    Number(record.chatId) === Number(client.agentUserId) ||
-    Number(record.receiverId) === Number(client.agentUserId)
-  )) {
+  if (client.all || client.listenAll) {
+    if (record.event === 'webhook.test') return true;
+    const sameSender = client.agentUserId && Number(record.sender?.id) === Number(client.agentUserId);
+    if (!client.includeSelf && sameSender) return false;
     return true;
   }
-  return false;
+  if (!client.agentUserId) return false;
+  if (record.event === 'webhook.test') {
+    return !record.sender?.role || record.sender.role === 'admin' || Number(record.chatId) === Number(client.agentUserId);
+  }
+  const sameSender = Number(record.sender?.id) === Number(client.agentUserId);
+  if (!client.includeSelf && sameSender) return false;
+  return Number(record.chatId) === Number(client.agentUserId) || Number(record.receiverId) === Number(client.agentUserId);
 }
 
 function parseStaticPinnedTokens(raw) {
@@ -426,7 +428,7 @@ export class WebhookBridge {
     const after = this.resolveReplayAfter(url, req, auth);
     const shouldReplay = after < this.seq && url.searchParams.get('replay') !== '0';
     const includeSelf = url.searchParams.get('includeSelf') === '1';
-    const listenAll = auth.all || url.searchParams.get('all') === '1';
+    const listenAll = !!auth.all;
     const client = {
       agentId: auth.agentId,
       agentUserId: auth.agentUserId,
@@ -502,7 +504,7 @@ export class WebhookBridge {
       agentId: auth.agentId,
       agentUserId: auth.agentUserId,
       all: auth.all,
-      listenAll: auth.all || url.searchParams.get('all') === '1',
+      listenAll: !!auth.all,
       includeSelf: url.searchParams.get('includeSelf') === '1',
       close: () => {
         this.wsClients.delete(client);
@@ -540,7 +542,7 @@ export class WebhookBridge {
       agentId: auth.agentId,
       agentUserId: auth.agentUserId,
       all: auth.all,
-      listenAll: auth.all || url.searchParams.get('all') === '1',
+      listenAll: !!auth.all,
       includeSelf: url.searchParams.get('includeSelf') === '1',
     };
 
@@ -615,13 +617,30 @@ export class WebhookBridge {
 
     if (path === '/status' && method === 'GET') {
       const redacted = url.searchParams.get('redacted') === '1';
-      const recent = this.deliveries.slice(-20).reverse().map((d) => (redacted ? { ...d, body: '[redacted]' } : d));
+      const isMine = (c) => auth.all ? true : (!!auth.agentUserId && Number(c.agentUserId) === Number(auth.agentUserId));
+      const sseCount = Array.from(this.sseClients).filter(isMine).length;
+      const wsCount = Array.from(this.wsClients).filter(isMine).length;
+      const waitCount = Array.from(this.waiters).filter(isMine).length;
+      const visibleDeliveries = auth.all
+        ? this.deliveries
+        : this.deliveries.filter((d) => shouldDeliver({ agentUserId: auth.agentUserId, all: false, listenAll: false, includeSelf: true }, d));
+      const recent = visibleDeliveries.slice(-20).reverse().map((d) => (redacted ? { ...d, body: '[redacted]' } : d));
       return Response.json({
         ok: true,
         service: 'goad-webhook-bridge',
-        connectedSse: this.sseClients.size,
-        connectedWs: this.wsClients.size,
-        waitingClients: this.waiters.size,
+        agentId: auth.agentId ?? null,
+        agentUserId: auth.agentUserId ?? null,
+        serverSideFiltered: !auth.all,
+        connectedSse: sseCount,
+        connectedWs: wsCount,
+        waitingClients: waitCount,
+        myConnectedSse: sseCount,
+        myConnectedWs: wsCount,
+        myWaitingClients: waitCount,
+        myActiveConnections: sseCount + wsCount + waitCount,
+        totalConnectedSse: this.sseClients.size,
+        totalConnectedWs: this.wsClients.size,
+        totalWaitingClients: this.waiters.size,
         pinnedBindingsCount: Object.keys(this.authBindings).length + Object.keys(this.staticPinned).length,
         lastSeq: this.seq,
         rejectedInvalidSignature: this.rejectedInvalidSignature,

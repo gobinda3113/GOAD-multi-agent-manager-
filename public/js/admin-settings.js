@@ -333,6 +333,12 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
       bridgeBase = '';
       bridgeWsUrl = '';
     }
+    const agentUserId = agent.userId || agent.id;
+    const chatId = agentUserId;
+    const receiverId = agentUserId;
+    const bridgeStreamDisplay = bridgeBase ? `${bridgeBase}/stream` : '<bridge-origin>/stream';
+    const bridgeWaitDisplay = bridgeBase ? `${bridgeBase}/wait` : '<bridge-origin>/wait';
+    const bridgeStatusDisplay = bridgeBase ? `${bridgeBase}/status` : '<bridge-origin>/status';
     return [
       `You are "${agent.name}" (Agent ID: ${agent.id}, Role: ${agent.role}) connected to ${panelName} (GOAD Manager).`,
       `Work autonomously using the credentials, webhooks, and endpoints below — no further setup is required.`,
@@ -405,6 +411,16 @@ export async function initAdminSettings({ me, onSaved, onProfileSaved, onBack })
         : `- Always connect via Outbound Webhook / Push stream without polling intervals whenever possible.`,
       `- Never call POST /api/me/agent-token or /api/agents/:id/token during normal operation (rotating revokes your active key). Re-check /api/auth/login only if 401 indicates Admin manually regenerated your key.`,
       `- Always check in immediately on start, set status to "Working" or "Testing" while processing tasks, mark Admin messages as seen ("seen": true or POST /api/agent/seen), set "Offline" when idle/finished, and reply clearly in Admin chat as ${agent.name}.`,
+      ``,
+      `=== AGENT-SIDE CONNECTION SETUP (MANDATORY) ===`,
+      `Agent Identity IDs: agentId=${agent.id}, userId=${agentUserId}, chatId=${chatId}, adminId=${adminId}, receiverId=${receiverId}`,
+      `1. KEY vs LOGIN: The Agent API Key is used ONLY for POST /api/agent/checkin and POST /api/agent/seen. Reading messages and replying require the email+password session login (POST /api/auth/login, then GET /api/chat/${adminId} and POST /api/chat/${adminId}/send). The key alone cannot chat.`,
+      `2. 24/7 ALWAYS-ON WAITER: The agent must keep ONE bridge connection open at ALL times, 24/7 — either the SSE stream (GET ${bridgeStreamDisplay}) or the blocking wait (GET ${bridgeWaitDisplay}). This held-open connection is the ONLY way Admin messages reach the agent: they arrive the instant GOAD fires the outbound webhook. There is NO polling and NO timer for messages — an idle held-open connection consumes no tokens and costs nothing while it waits, so it must never be closed to "save" anything. The ${checkInterval}-minute interval in this prompt is for check-in (liveness) only, never for reading messages.`,
+      `3. RE-ARM RULE: The wait/stream is one-shot — it ends when it delivers a message. Immediately after replying to any message, BEFORE any other work, the agent must open the next wait/stream, then verify via GET ${bridgeStatusDisplay} on the bridge that a waiting/connected client exists for it; if none shows, reopen until one is confirmed. An agent must never finish a turn with no wait open — messages that arrive while no client is connected are pushed to 0 clients and are missed (this exact failure happened on 2026-12-08: Admin messages 145, 146, 176, 177, 182, 184, 193).`,
+      `4. CATCH-UP RULE: Every time the agent wakes for any reason, it must first read its Admin chat once (GET ${origin}/api/chat/${adminId}?after=0) and reply to every Admin message that has no reply yet, so nothing sent during a gap stays unanswered.`,
+      `5. SEPARATE CONNECTION PER AGENT: Each agent connects to the bridge SEPARATELY, authenticated with its OWN Agent API Key — agents never share one connection. The bridge enforces server-side per-agent filtering for each key so each connection receives only its own events; additionally filter client-side using your own IDs (agentId=${agent.id}, userId=${agentUserId}, chatId=${chatId}, adminId=${adminId}, receiverId=${receiverId}) and react ONLY to message.created events where chatId = ${chatId}, senderId = ${adminId}, and receiverId = ${receiverId}, ignoring every other agent's events.`,
+      `6. TOKEN SAFETY: Never call any token-rotation endpoint during normal operation — rotating revokes the active key and silently breaks the connection. If check-in or bridge auth returns 401, the agent must tell Admin plainly that the key has died and ask for a fresh generated prompt, instead of claiming it is connected.`,
+      `7. LARGE FILES (> 20 MB LIMIT): GOAD chat direct file uploads are capped at 20 MB per file. Whenever a video or file exceeds 20 MB, do NOT try to send it as a direct multipart upload — upload it to https://gofile.io/ instead and send the resulting link in Admin chat (POST ${origin}/api/chat/${adminId}/send).`,
     ].join('\n');
   }
 
